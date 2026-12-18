@@ -1,0 +1,521 @@
+---
+title: "AlignerTool"
+subtitle: "Material comparison and treatment-efficiency audit for clear aligner thermoplastics"
+author: "José Ignacio Delgado, Pablo Kehyaian and Juan Pedro Fernández-Blázquez"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    self_contained: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+```
+
+Companion tool to the article *A Rapid Characterisation Framework for As-Received Clear Aligner Thermoplastics: Why Multilayer Sheets Outperform Monolayers*. The page works offline in any web browser. Data entered are kept only in this browser; use **Save (JSON)** to keep them and **Load JSON** to recover them later.
+
+> **For material comparison and education only.** All material data were measured on as-received, non-thermoformed sheets at the specimen level. Thermoforming, saliva, attachments and aligner geometry modify the actual forces. Outputs are relative estimates; this tool is not a medical device and does not replace clinical judgement.
+
+# How to use
+
+1. **Material**: select one of the 13 commercial sheets characterised in the article, or enter the data of a new one, and compare it with the design targets proposed in the article.
+2. **Treatment planner**: enter sheet thickness, activation per stage and wear time to estimate the bending strain, the maximum safe activation, the initial force relative to a reference material and the loss of stiffness at 37 °C.
+3. **Treatment efficiency**: after treatment, enter for each tooth the movement planned in the software and the movement achieved (superimposition of the final scan). The tool computes the accuracy of each movement and summarises it by movement type and material.
+
+Decimals can be written with a point or a comma.
+
+# Methods
+
+| Output | Equation / source |
+|---|---|
+| Peak bending strain | $\varepsilon = 6\,t\,\delta / L^2$ (plate in three-point bending; $t$ thickness, $\delta$ activation, $L$ effective span, default 8 mm) |
+| Allowable strain | yield strain / safety factor |
+| Maximum activation | $\delta_{max} = \varepsilon_{allow} L^2 / (6t)$ |
+| Relative initial force | $F \propto E_f\,t^3\,\delta / L^3$, normalised by the reference material (0.76 mm, same activation). If $E_f(37\,^\circ\mathrm{C})$ was not measured, it is estimated from $E'(37\,^\circ\mathrm{C})$ and the $E_f/E'$ ratio of the polymer family |
+| Stiffness over time at 37 °C | log-logistic curve through the master-curve points $t_L$ (2 dB drop) and $t_g$ (20 dB drop) |
+| Accuracy of tooth movement | $100 - |\text{planned} - \text{achieved}| / |\text{planned}| \times 100$ (Kravitz et al., 2009); achieved/planned < 1 under-correction, > 1 over-correction |
+
+# Interactive tool
+
+```{=html}
+<style>
+#at .at-card{overflow-x:auto;border:1px solid #ccc;border-radius:6px;padding:10px 14px;margin:14px 0;background:#fff}
+#at h4{margin-top:4px}
+#at .at-help{color:#666;font-size:.9em;margin:2px 0 8px}
+#at table.at-t{border-collapse:collapse;margin:6px 0;width:auto}
+#at table.at-t th,#at table.at-t td{border:1px solid #bbb !important;padding:4px 8px !important;vertical-align:middle;text-align:left}
+#at table.at-t th{background:#f2f2f2}
+#at input[type=text],#at select,#at input[type=date],#at textarea{border:1px solid #aaa;border-radius:3px;padding:2px 4px;font-size:.95em}
+#at .at-out{display:inline-block;padding:1px 8px;border-radius:4px;font-weight:600;white-space:nowrap}
+#at .ok{background:#d8f0dc;color:#1d6b2c}
+#at .warn{background:#fdebc8;color:#8a5300}
+#at .ko{background:#f8d7d7;color:#9b1c1c}
+#at .na{background:#eee;color:#555}
+#at .at-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#at .at-btns button,#at .at-load{border:1px solid #888;border-radius:4px;background:#f7f7f7;padding:4px 12px;cursor:pointer;font-size:.9em}
+#at .at-load input{display:none}
+#at .at-row{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+#at svg text{font-family:inherit}
+#at .del{border:none;background:none;color:#9b1c1c;cursor:pointer;font-weight:700}
+@media print{#at .at-btns,#at .no-print{display:none} #TOC,.tocify{display:none} #at .at-card{break-inside:avoid}}
+</style>
+
+<div id="at">
+
+<div class="at-card"><h4>General data</h4><table class="at-t">
+<tr><td>Date</td><td><input type="date" data-k="g_date"></td><td>Clinician / centre</td><td><input type="text" data-k="g_clin" style="width:200px"></td></tr>
+<tr><td>Case code (anonymised)</td><td><input type="text" data-k="g_case" style="width:120px" placeholder="P001"></td><td>Planning software</td><td><input type="text" data-k="g_soft" style="width:200px"></td></tr>
+</table></div>
+
+<div class="at-card"><h4>1 · Material</h4>
+<table class="at-t">
+<tr><td>Material</td><td><select data-k="m_sel" id="m_sel"></select></td><td>Reference</td><td><select data-k="m_ref" id="m_ref"></select></td></tr>
+</table>
+<div id="custom_box" style="display:none"><p class="at-help">Custom material: leave empty what was not measured.</p>
+<table class="at-t">
+<tr><td>Name</td><td><input type="text" data-k="c_name" style="width:140px" placeholder="My material"></td><td>Polymer family</td><td><select data-k="c_fam"><option>PETG</option><option>PCTG</option><option>hTPU</option><option>Multilayer</option><option>Other</option></select></td></tr>
+<tr><td>Avg. transmittance 400–700 nm (%)</td><td><input type="text" inputmode="decimal" data-k="c_T" style="width:60px"></td><td>Tg, DMTA (°C)</td><td><input type="text" inputmode="decimal" data-k="c_Tg" style="width:60px"></td></tr>
+<tr><td>E at room temp. (MPa)</td><td><input type="text" inputmode="decimal" data-k="c_E" style="width:60px"></td><td>Yield strain (%)</td><td><input type="text" inputmode="decimal" data-k="c_ey" style="width:60px"></td></tr>
+<tr><td>E' at 37 °C, DMTA (MPa)</td><td><input type="text" inputmode="decimal" data-k="c_Ep" style="width:60px"></td><td>E<sub>t</sub> / E<sub>f</sub> at 37 °C (MPa)</td><td><input type="text" inputmode="decimal" data-k="c_Et" style="width:55px"> / <input type="text" inputmode="decimal" data-k="c_Ef" style="width:55px"></td></tr>
+<tr><td>Master curve E'<sub>max</sub> / E'<sub>min</sub> / E'<sub>g</sub> (MPa)</td><td><input type="text" inputmode="decimal" data-k="c_Emax" style="width:50px"> / <input type="text" inputmode="decimal" data-k="c_Emin" style="width:50px"> / <input type="text" inputmode="decimal" data-k="c_Eg" style="width:50px"></td><td>t<sub>L</sub> / t<sub>g</sub> (h)</td><td><input type="text" inputmode="decimal" data-k="c_tL" style="width:55px"> / <input type="text" inputmode="decimal" data-k="c_tg" style="width:55px"></td></tr>
+</table></div>
+<p class="at-help">Comparison with the design targets for multilayer sheets proposed in the article (not clinical thresholds).</p>
+<table class="at-t" id="tgt"><thead><tr><th>Property</th><th>Value</th><th>Target</th><th>Status</th></tr></thead><tbody></tbody></table>
+</div>
+
+<div class="at-card"><h4>2 · Treatment planner</h4>
+<div class="at-row"><div>
+<table class="at-t">
+<tr><td>Sheet thickness (mm)</td><td><input type="text" inputmode="decimal" data-k="p_t" style="width:60px" placeholder="0.76"></td></tr>
+<tr><td>Activation per stage (mm)</td><td><input type="text" inputmode="decimal" data-k="p_d" style="width:60px" placeholder="0.25"></td></tr>
+<tr><td>Effective span between tooth contacts (mm)</td><td><input type="text" inputmode="decimal" data-k="p_L" style="width:60px" placeholder="8"></td></tr>
+<tr><td>Safety factor on yield strain</td><td><input type="text" inputmode="decimal" data-k="p_sf" style="width:60px" placeholder="2"></td></tr>
+<tr><td>Planned wear per aligner (days)</td><td><input type="text" inputmode="decimal" data-k="p_wear" style="width:60px" placeholder="14"></td></tr>
+<tr><td>Minimum useful stiffness (% of initial)</td><td><input type="text" inputmode="decimal" data-k="p_thr" style="width:60px" placeholder="10"></td></tr>
+</table>
+<p class="at-help">Empty fields use the value shown in grey. 10 % corresponds to the glass transition time t<sub>g</sub> of the article.</p>
+<table class="at-t" id="plan"><thead><tr><th>Output</th><th>Value</th><th>Comparison</th><th>Status</th></tr></thead><tbody></tbody></table>
+</div>
+<div id="relax_plot"></div></div>
+<p class="at-help">The curve describes the loss of stiffness of the sheet under constant deformation at 37 °C (master curve), not tooth movement.</p>
+</div>
+
+<div class="at-card"><h4>3 · Treatment efficiency</h4>
+<p class="at-help">One row per tooth and movement. Planned: value in the planning software. Achieved: value measured by superimposing the final scan. Rotations and tips in degrees, intrusion/extrusion/translation in mm.</p>
+<table class="at-t" id="eff"><thead><tr><th>Tooth (FDI)</th><th>Movement</th><th>Planned</th><th>Achieved</th><th>Unit</th><th>Material</th><th>Accuracy</th><th>Achieved/planned</th><th class="no-print"></th></tr></thead><tbody></tbody></table>
+<div class="at-btns no-print"><button type="button" id="eff_add">+ Add row</button><label class="at-load">Import CSV<input type="file" id="eff_csv_in" accept=".csv,text/csv"></label><button type="button" id="eff_tpl">CSV template</button></div>
+<p>Summary: <span class="at-out na" id="eff_global">–</span></p>
+<table class="at-t" id="eff_sum"><thead><tr><th>Material</th><th>Movement</th><th>n</th><th>Mean accuracy</th><th>Mean achieved/planned</th></tr></thead><tbody></tbody></table>
+<div id="eff_bar"></div>
+<div class="at-row"><div id="eff_sc_deg"></div><div id="eff_sc_mm"></div></div>
+<p class="at-help">Bar colours and point colours identify the material. Dashed lines: achieved = planned (scatter) and mean accuracy reported for Invisalign, 41 % (Kravitz et al., 2009) and 50 % (Haouili et al., 2020).</p>
+</div>
+
+<div class="at-card"><h4>Notes</h4><textarea data-k="g_notes" rows="3" style="width:100%" placeholder="Attachments, refinements, compliance, observations..."></textarea>
+<div class="at-btns"><button type="button" id="at_json">Save (JSON)</button><label class="at-load">Load JSON<input type="file" id="at_load" accept=".json,application/json"></label><button type="button" id="at_csv">Export CSV (Excel)</button><button type="button" id="at_print">Print / PDF</button><button type="button" id="at_clear">Clear all</button></div></div>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var STORE = "alignertool_v1";
+  var root = document.getElementById("at");
+  if (!root) return;
+
+  /* ---------- material database (values from the article) ---------- */
+  var DB = [
+  // name, family, arch, T, Tg, Ep37, E_RT, ey, Et37, Ef37, Emax, Emin, Eg, tL, tg
+  ["Duran","PETG","Monolayer",90.2,88.6,1706,1214.6,5.5,1124,2048,1408,12.2,149,0.09,3.65],
+  ["Biolon","PETG","Monolayer",90.0,85.6,1548,1064.3,5.7,null,null,null,null,null,null,null],
+  ["Leone","PETG","Monolayer",89.8,85.1,1580,941.8,5.4,null,null,null,null,null,null,null],
+  ["Tristar A","PETG","Monolayer",88.6,85.4,1182,1146.2,5.0,null,null,null,null,null,null,null],
+  ["Prismlab C","PCTG","Monolayer",92.7,121.8,1065,936.2,7.5,973,1591,1321,28.9,142,1.10,46.5],
+  ["Tristar S","hTPU","Monolayer",90.4,96.1,1493,1213.7,8.1,null,null,null,null,null,null,null],
+  ["Taglus","hTPU","Monolayer",85.9,100.2,1627,1226.1,8.1,1498,1940,1761,13.1,200,0.49,4.09],
+  ["Zendura AT","hTPU","Monolayer",87.3,98.1,1582,1255.2,6.3,null,null,null,null,null,null,null],
+  ["Essix C+","PP","Monolayer",81.6,null,1023,543.5,14.7,null,null,null,null,null,null,null],
+  ["Zendura FLX","Multilayer","PCTG/TPU/PCTG",90.3,118.3,857,659.4,9.3,718,1573,832,4.9,98,0.65,182],
+  ["Filtzwiesser","Multilayer","PETG/TPU/PETG",null,85.9,830,661.3,5.2,743,1961,975,2.2,91,0.50,155],
+  ["Maflex Premium","Multilayer","PCTG/TPU/PCTG",null,124.5,684,613.4,8.6,693,1650,955,10.9,125,1.56,765],
+  ["Maflex Premium Plus","Multilayer","TPU/hTPU/TPU",null,93.2,1009,838.3,5.3,783,838,968,12.4,105,0.42,117]
+  ].map(function (r) {
+    return {name:r[0],fam:r[1],arch:r[2],T:r[3],Tg:r[4],Ep:r[5],E:r[6],ey:r[7],Et:r[8],Ef:r[9],
+            Emax:r[10],Emin:r[11],Eg:r[12],tL:r[13],tg:r[14]};
+  });
+  // Ef(37 C)/E'(37 C) measured per family (Duran, Prismlab C, Taglus)
+  var EF_EP = {PETG:1.20, PCTG:1.49, hTPU:1.19, PP:1.20, Multilayer:1.84, Other:1.2};
+  var MOVES = ["Labiolingual tip","Mesiodistal tip","Rotation","Intrusion","Extrusion",
+               "Expansion","Constriction","Bodily translation","Torque"];
+  var LIT = [41, 50];
+
+  /* ---------- utilities ---------- */
+  function num(v) {
+    if (v === undefined || v === null) return NaN;
+    var s = String(v).trim().replace(",", ".");
+    if (s === "") return NaN;
+    return Number(s);
+  }
+  function fmt(x, d) { return isFinite(x) ? x.toFixed(d === undefined ? 1 : d) : "–"; }
+  function q(sel) { return root.querySelector(sel); }
+  function qa(sel) { return Array.prototype.slice.call(root.querySelectorAll(sel)); }
+  function val(k) { var el = q('[data-k="' + k + '"]'); return el ? el.value : ""; }
+  function nval(k, def) { var x = num(val(k)); return isFinite(x) ? x : (def === undefined ? NaN : def); }
+  function cls(s) { return s === true ? "ok" : s === false ? "ko" : s === "warn" ? "warn" : "na"; }
+  function lbl(s) { return s === true ? "OK" : s === false ? "Out" : s === "warn" ? "Borderline" : "–"; }
+  function mean(a) { var v = a.filter(isFinite); return v.length ? v.reduce(function (s, x) { return s + x; }, 0) / v.length : NaN; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  function grade(x, g, a) { return !isFinite(x) ? null : x >= g ? true : x >= a ? "warn" : false; }
+  function fillRows(tbodySel, rows) {
+    var tb = q(tbodySel + " tbody"); tb.innerHTML = "";
+    rows.forEach(function (r) {
+      var tr = document.createElement("tr");
+      r.slice(0, 3).forEach(function (c) { var td = document.createElement("td"); td.innerHTML = c; tr.appendChild(td); });
+      var td = document.createElement("td"); td.className = cls(r[3]); td.textContent = lbl(r[3]); td.style.fontWeight = 600;
+      tr.appendChild(td); tb.appendChild(tr);
+    });
+  }
+
+  /* ---------- material helpers ---------- */
+  function byName(n) { for (var i = 0; i < DB.length; i++) if (DB[i].name === n) return DB[i]; return null; }
+  function custom() {
+    return {name: val("c_name") || "Custom material", fam: val("c_fam") || "Other", arch: "Custom",
+      T: nval("c_T"), Tg: nval("c_Tg"), Ep: nval("c_Ep"), E: nval("c_E"), ey: nval("c_ey"),
+      Et: nval("c_Et"), Ef: nval("c_Ef"), Emax: nval("c_Emax"), Emin: nval("c_Emin"),
+      Eg: nval("c_Eg"), tL: nval("c_tL"), tg: nval("c_tg")};
+  }
+  function material() { var s = val("m_sel"); return s === "__custom" ? custom() : byName(s) || DB[0]; }
+  function nn(x) { return x === null ? NaN : x; }
+  function Ef(m) {
+    if (isFinite(nn(m.Ef))) return {v: m.Ef, est: false};
+    var r = EF_EP[m.fam] || 1.2;
+    return {v: nn(m.Ep) * r, est: true};
+  }
+  function relaxP(m) {
+    var a = [m.Emax, m.Emin, m.Eg, m.tL, m.tg].map(nn);
+    if (!a.every(isFinite)) return null;
+    var Emax = a[0], Emin = a[1], E1 = Emax * Math.pow(10, -2 / 20), E2 = a[2];
+    var f1 = (Emax - Emin) / (E1 - Emin) - 1, f2 = (Emax - Emin) / (E2 - Emin) - 1;
+    var b = Math.log(f2 / f1) / Math.log(a[4] / a[3]);
+    return {Emax: Emax, Emin: Emin, b: b, t50: a[3] / Math.pow(f1, 1 / b)};
+  }
+  function relaxE(p, t) { return p.Emin + (p.Emax - p.Emin) / (1 + Math.pow(t / p.t50, p.b)); }
+  function tFrac(p, f) {
+    var target = f * p.Emax; if (target <= p.Emin) return Infinity;
+    return p.t50 * Math.pow((p.Emax - p.Emin) / (target - p.Emin) - 1, 1 / p.b);
+  }
+  function tTxt(h) { return !isFinite(h) ? (h === Infinity ? "never" : "–") : h < 24 ? fmt(h, 1) + " h" : fmt(h / 24, 1) + " days"; }
+
+  /* ---------- SVG helpers ---------- */
+  var NS = "http://www.w3.org/2000/svg";
+  function svgEl(tag, attrs, parent, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function newSvg(id, w, h) {
+    var box = q("#" + id); box.innerHTML = "";
+    return svgEl("svg", {width: w, height: h, viewBox: "0 0 " + w + " " + h}, box);
+  }
+  var COL = ["#1565c0", "#7cb342", "#e53935", "#8e24aa", "#fb8c00", "#00897b", "#6d4c41"];
+
+  function plotRelax(curves, wearDays, thr) {
+    var W = 460, H = 280, m = {l: 48, r: 12, t: 24, b: 40};
+    var s = newSvg("relax_plot", W, H);
+    var x0 = Math.log10(0.01), x1 = Math.log10(60 * 24);
+    function X(h) { return m.l + (Math.log10(h) - x0) / (x1 - x0) * (W - m.l - m.r); }
+    function Y(p) { return H - m.b - p / 100 * (H - m.t - m.b); }
+    [0, 25, 50, 75, 100].forEach(function (p) {
+      svgEl("line", {x1: m.l, x2: W - m.r, y1: Y(p), y2: Y(p), stroke: "#eee"}, s);
+      svgEl("text", {x: m.l - 6, y: Y(p) + 4, "text-anchor": "end", "font-size": 11}, s, p);
+    });
+    [[0.25, "15 min"], [2.4, "2.4 h"], [24, "1 d"], [168, "7 d"], [720, "30 d"]].forEach(function (t) {
+      svgEl("line", {x1: X(t[0]), x2: X(t[0]), y1: m.t, y2: H - m.b, stroke: "#eee"}, s);
+      svgEl("text", {x: X(t[0]), y: H - m.b + 14, "text-anchor": "middle", "font-size": 11}, s, t[1]);
+    });
+    svgEl("text", {x: (W + m.l) / 2, y: H - 6, "text-anchor": "middle", "font-size": 12}, s, "Time at 37 °C (log scale)");
+    svgEl("text", {x: 12, y: (H) / 2, "font-size": 12, transform: "rotate(-90 12 " + H / 2 + ")", "text-anchor": "middle"}, s, "Stiffness (% of initial)");
+    if (isFinite(wearDays)) svgEl("line", {x1: X(wearDays * 24), x2: X(wearDays * 24), y1: m.t, y2: H - m.b, stroke: "#555", "stroke-dasharray": "5 4"}, s);
+    if (isFinite(thr)) svgEl("line", {x1: m.l, x2: W - m.r, y1: Y(thr), y2: Y(thr), stroke: "#555", "stroke-dasharray": "2 3"}, s);
+    if (!curves.length) { svgEl("text", {x: W / 2, y: H / 2, "text-anchor": "middle", "font-size": 12, fill: "#777"}, s, "No master-curve data for these materials"); return; }
+    curves.forEach(function (c, i) {
+      var pts = [];
+      for (var k = 0; k <= 200; k++) { var h = Math.pow(10, x0 + (x1 - x0) * k / 200); pts.push(X(h).toFixed(1) + "," + Y(100 * relaxE(c.p, h) / c.p.Emax).toFixed(1)); }
+      svgEl("polyline", {points: pts.join(" "), fill: "none", stroke: COL[i], "stroke-width": 2.5}, s);
+      svgEl("rect", {x: m.l + 8 + i * 170, y: 6, width: 14, height: 4, fill: COL[i]}, s);
+      svgEl("text", {x: m.l + 26 + i * 170, y: 12, "font-size": 11}, s, c.name);
+    });
+  }
+
+  function plotBars(groups) {
+    var W = 420, rowH = 22, m = {l: 150, r: 16, t: 10, b: 34};
+    var H = m.t + m.b + Math.max(1, groups.length) * rowH;
+    var s = newSvg("eff_bar", W, H);
+    var lo = Math.min(0, Math.min.apply(null, groups.map(function (g) { return g.acc; }).concat([0])));
+    function X(v) { return m.l + (v - lo) / (100 - lo) * (W - m.l - m.r); }
+    [lo, 25, 50, 75, 100].filter(function (v, i, a) { return a.indexOf(v) === i; }).forEach(function (v) {
+      svgEl("line", {x1: X(v), x2: X(v), y1: m.t, y2: H - m.b, stroke: "#eee"}, s);
+      svgEl("text", {x: X(v), y: H - m.b + 14, "text-anchor": "middle", "font-size": 11}, s, Math.round(v));
+    });
+    svgEl("text", {x: (W + m.l) / 2, y: H - 4, "text-anchor": "middle", "font-size": 12}, s, "Mean accuracy (%)");
+    var mats = []; groups.forEach(function (g) { if (mats.indexOf(g.mat) < 0) mats.push(g.mat); });
+    groups.forEach(function (g, i) {
+      var y = m.t + i * rowH;
+      svgEl("rect", {x: Math.min(X(0), X(g.acc)), y: y + 3, width: Math.abs(X(g.acc) - X(0)), height: rowH - 6, fill: COL[mats.indexOf(g.mat) % COL.length]}, s);
+      svgEl("text", {x: m.l - 6, y: y + rowH / 2 + 4, "text-anchor": "end", "font-size": 11}, s, (g.mov + " · " + g.mat).slice(0, 26));
+    });
+    LIT.forEach(function (v) { svgEl("line", {x1: X(v), x2: X(v), y1: m.t, y2: H - m.b, stroke: "#555", "stroke-dasharray": "5 4"}, s); });
+  }
+
+  function plotScatter(id, rows, unit) {
+    var W = 300, H = 260, m = {l: 44, r: 12, t: 24, b: 40};
+    var s = newSvg(id, W, H);
+    rows = rows.filter(function (r) { return r.u === unit; });
+    var mx = 0; rows.forEach(function (r) { mx = Math.max(mx, Math.abs(r.p), Math.abs(r.a)); });
+    mx = mx || 1;
+    function X(v) { return m.l + v / mx * (W - m.l - m.r); }
+    function Y(v) { return H - m.b - v / mx * (H - m.t - m.b); }
+    [0, 0.5, 1].forEach(function (f) {
+      svgEl("text", {x: X(f * mx), y: H - m.b + 14, "text-anchor": "middle", "font-size": 11}, s, fmt(f * mx, 1));
+      svgEl("text", {x: m.l - 6, y: Y(f * mx) + 4, "text-anchor": "end", "font-size": 11}, s, fmt(f * mx, 1));
+    });
+    svgEl("rect", {x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "none", stroke: "#ddd"}, s);
+    svgEl("line", {x1: X(0), y1: Y(0), x2: X(mx), y2: Y(mx), stroke: "#555", "stroke-dasharray": "5 4"}, s);
+    svgEl("text", {x: m.l, y: 14, "font-size": 12, "font-weight": 600}, s, unit === "deg" ? "Angular movements (°)" : "Linear movements (mm)");
+    svgEl("text", {x: (W + m.l) / 2, y: H - 6, "text-anchor": "middle", "font-size": 12}, s, "Planned");
+    svgEl("text", {x: 12, y: H / 2, "font-size": 12, transform: "rotate(-90 12 " + H / 2 + ")", "text-anchor": "middle"}, s, "Achieved");
+    if (!rows.length) { svgEl("text", {x: (W + m.l) / 2, y: H / 2, "text-anchor": "middle", "font-size": 11, fill: "#777"}, s, "No data"); return; }
+    var mats = []; rows.forEach(function (r) { if (mats.indexOf(r.mat) < 0) mats.push(r.mat); });
+    rows.forEach(function (r) {
+      svgEl("circle", {cx: X(Math.abs(r.p)), cy: Y(Math.max(0, r.a / r.p) * Math.abs(r.p)), r: 4.5,
+        fill: COL[mats.indexOf(r.mat) % COL.length], opacity: .85}, s);
+    });
+  }
+
+  /* ---------- efficiency rows ---------- */
+  function matOptions(sel) {
+    return DB.map(function (d) { return "<option" + (d.name === sel ? " selected" : "") + ">" + esc(d.name) + "</option>"; }).join("") +
+           "<option" + (sel === "Other" ? " selected" : "") + ">Other</option>";
+  }
+  function addRow(r) {
+    r = r || {};
+    var tb = q("#eff tbody"), tr = document.createElement("tr");
+    tr.innerHTML =
+      '<td><input type="text" class="e_tooth" style="width:45px" value="' + esc(r.tooth || "") + '"></td>' +
+      '<td><select class="e_mov">' + MOVES.map(function (m) { return "<option" + (m === r.mov ? " selected" : "") + ">" + m + "</option>"; }).join("") + '</select></td>' +
+      '<td><input type="text" inputmode="decimal" class="e_p" style="width:55px" value="' + esc(r.p === undefined ? "" : r.p) + '"></td>' +
+      '<td><input type="text" inputmode="decimal" class="e_a" style="width:55px" value="' + esc(r.a === undefined ? "" : r.a) + '"></td>' +
+      '<td><select class="e_u"><option' + (r.u === "mm" ? " selected" : "") + '>mm</option><option' + (r.u === "deg" ? " selected" : "") + '>deg</option></select></td>' +
+      '<td><select class="e_mat">' + matOptions(r.mat || val("m_sel")) + '</select></td>' +
+      '<td><span class="at-out na e_acc">–</span></td><td><span class="at-out na e_ratio">–</span></td>' +
+      '<td class="no-print"><button type="button" class="del" title="Delete row">✕</button></td>';
+    tb.appendChild(tr);
+  }
+  function readRows() {
+    return qa("#eff tbody tr").map(function (tr) {
+      function g(c) { return tr.querySelector("." + c).value; }
+      return {tooth: g("e_tooth"), mov: g("e_mov"), p: g("e_p"), a: g("e_a"), u: g("e_u"), mat: g("e_mat"), tr: tr};
+    });
+  }
+
+  /* ---------- main computation ---------- */
+  function compute() {
+    q("#custom_box").style.display = val("m_sel") === "__custom" ? "" : "none";
+    var m = material(), r = byName(val("m_ref")) || byName("Zendura FLX");
+    var wear = nval("p_wear", 14);
+
+    /* Tab 1 targets */
+    var ratio = nn(m.Ef) / nn(m.Et), tgd = nn(m.tg) / 24, Et = nn(m.Et);
+    fillRows("#tgt", [
+      ["Average transmittance (400–700 nm)", fmt(nn(m.T)) + " %", "≥ 85 %", grade(nn(m.T), 85, 80)],
+      ["Glass transition (DMTA)", fmt(nn(m.Tg)) + " °C", "≥ 115 °C", grade(nn(m.Tg), 115, 100)],
+      ["Yield strain (room temp.)", fmt(nn(m.ey)) + " %", "≥ 7.5 %", grade(nn(m.ey), 7.5, 6)],
+      ["Tensile modulus at 37 °C", fmt(Et, 0) + " MPa", "600–750 MPa", !isFinite(Et) ? null : (Et >= 600 && Et <= 750) ? true : (Et >= 500 && Et <= 1000) ? "warn" : false],
+      ["Flexural / tensile modulus at 37 °C", fmt(ratio, 2), "≥ 2", grade(ratio, 2, 1.7)],
+      ["Glass transition time at 37 °C", fmt(tgd, 1) + " days", "≥ " + wear + " days (planned wear)", grade(tgd, wear, wear / 2)]
+    ]);
+
+    /* Tab 2 planner */
+    var t = nval("p_t", 0.76), d = nval("p_d", 0.25), L = nval("p_L", 8), sf = nval("p_sf", 2), thr = nval("p_thr", 10);
+    var eps = 100 * 6 * t * d / (L * L), epsA = nn(m.ey) / sf, dmax = epsA / 100 * L * L / (6 * t);
+    var efm = Ef(m), efr = Ef(r);
+    var Frel = 100 * (efm.v * Math.pow(t, 3)) / (efr.v * Math.pow(0.76, 3));
+    var pm = relaxP(m), pr = relaxP(r);
+    var tu = pm ? tFrac(pm, thr / 100) : NaN, tur = pr ? tFrac(pr, thr / 100) : NaN;
+    fillRows("#plan", [
+      ["Peak bending strain", fmt(eps, 2) + " %", "allowable " + fmt(epsA, 2) + " % (yield " + fmt(nn(m.ey)) + " % / SF " + sf + ")",
+        !isFinite(epsA) ? null : eps <= epsA ? true : eps <= nn(m.ey) ? "warn" : false],
+      ["Maximum activation within allowable strain", fmt(dmax, 2) + " mm", "planned " + fmt(d, 2) + " mm", !isFinite(dmax) ? null : d <= dmax],
+      ["Initial force relative to reference", fmt(Frel, 0) + " %", esc(r.name) + ", 0.76 mm" + (efm.est || efr.est ? " · E<sub>f</sub> estimated" : ""),
+        !isFinite(Frel) ? null : Frel <= 110 ? true : Frel <= 150 ? "warn" : false],
+      ["Time until stiffness < " + thr + " % of initial", tTxt(tu), "reference " + tTxt(tur) + " · planned wear " + wear + " days",
+        !isFinite(tu) && tu !== Infinity ? null : tu / 24 >= wear ? true : tu / 24 >= wear / 2 ? "warn" : false]
+    ]);
+    var curves = [];
+    if (pm) curves.push({name: m.name, p: pm});
+    if (pr && r.name !== m.name) curves.push({name: r.name + " (reference)", p: pr});
+    plotRelax(curves, wear, thr);
+
+    /* Tab 3 efficiency */
+    var rows = readRows(), valid = [];
+    rows.forEach(function (x) {
+      var p = num(x.p), a = num(x.a);
+      var acc = (isFinite(p) && isFinite(a) && p !== 0) ? 100 - Math.abs(p - a) / Math.abs(p) * 100 : NaN;
+      var rat = (isFinite(p) && isFinite(a) && p !== 0) ? a / p : NaN;
+      var e1 = x.tr.querySelector(".e_acc"), e2 = x.tr.querySelector(".e_ratio");
+      e1.textContent = isFinite(acc) ? fmt(acc, 1) + " %" : "–";
+      e1.className = "at-out e_acc " + (isFinite(acc) ? (acc >= 50 ? "ok" : acc >= 41 ? "warn" : "ko") : "na");
+      e2.textContent = fmt(rat, 2);
+      e2.className = "at-out e_ratio " + (isFinite(rat) ? (rat >= 0.8 && rat <= 1.2 ? "ok" : "warn") : "na");
+      if (isFinite(acc)) valid.push({mov: x.mov, mat: x.mat, acc: acc, rat: rat, p: p, a: a, u: x.u});
+    });
+    var groups = {};
+    valid.forEach(function (v) {
+      var k = v.mat + "|" + v.mov;
+      (groups[k] = groups[k] || {mat: v.mat, mov: v.mov, a: [], r: []});
+      groups[k].a.push(v.acc); groups[k].r.push(v.rat);
+    });
+    var gl = Object.keys(groups).sort().map(function (k) { var g = groups[k]; return {mat: g.mat, mov: g.mov, n: g.a.length, acc: mean(g.a), rat: mean(g.r)}; });
+    var tb = q("#eff_sum tbody"); tb.innerHTML = "";
+    gl.forEach(function (g) {
+      var tr = document.createElement("tr");
+      [g.mat, g.mov, g.n, fmt(g.acc, 1) + " %", fmt(g.rat, 2)].forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); });
+      tb.appendChild(tr);
+    });
+    var ma = mean(valid.map(function (v) { return v.acc; }));
+    var el = q("#eff_global");
+    el.textContent = valid.length ? valid.length + " movements · mean accuracy " + fmt(ma, 1) + " % · mean achieved/planned " +
+      fmt(mean(valid.map(function (v) { return v.rat; })), 2) + " (published: 41–50 %)" : "No data";
+    el.className = "at-out " + (valid.length ? (ma >= 50 ? "ok" : ma >= 41 ? "warn" : "ko") : "na");
+    plotBars(gl);
+    plotScatter("eff_sc_deg", valid, "deg");
+    plotScatter("eff_sc_mm", valid, "mm");
+
+    save();
+  }
+
+  /* ---------- save / load / export ---------- */
+  function collect() {
+    var d = {fields: {}, rows: []};
+    qa("[data-k]").forEach(function (el) { d.fields[el.dataset.k] = el.value; });
+    d.rows = readRows().map(function (x) { return {tooth: x.tooth, mov: x.mov, p: x.p, a: x.a, u: x.u, mat: x.mat}; });
+    return d;
+  }
+  function apply(d) {
+    d = d || {};
+    var f = d.fields || {};
+    qa("[data-k]").forEach(function (el) { if (el.dataset.k in f) el.value = f[el.dataset.k]; });
+    q("#eff tbody").innerHTML = "";
+    (d.rows || []).forEach(addRow);
+    if (!(d.rows || []).length) addRow();
+    compute();
+  }
+  function save() { try { localStorage.setItem(STORE, JSON.stringify(collect())); } catch (e) {} }
+  function download(name, text, type) {
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], {type: type}));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  }
+  function baseName() { return "AlignerTool_" + (val("g_case") || "case").replace(/[^A-Za-z0-9_-]+/g, "") + "_" + (val("g_date") || "nodate"); }
+  function csvCell(x) { x = String(x == null ? "" : x); return '"' + x.replace(/"/g, '""') + '"'; }
+  var CSV_HEAD = ["tooth_FDI", "movement", "planned", "achieved", "unit", "material"];
+
+  q("#at_json").addEventListener("click", function () { download(baseName() + ".json", JSON.stringify(collect(), null, 2), "application/json"); });
+  q("#at_load").addEventListener("change", function (e) {
+    var f = e.target.files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () { try { apply(JSON.parse(rd.result)); } catch (err) { alert("Invalid file"); } };
+    rd.readAsText(f); e.target.value = "";
+  });
+  q("#at_csv").addEventListener("click", function () {
+    var lines = [["Field", "Value"].map(csvCell).join(";")];
+    var d = collect();
+    Object.keys(d.fields).forEach(function (k) { lines.push([k, d.fields[k]].map(csvCell).join(";")); });
+    lines.push(""); lines.push(CSV_HEAD.concat(["accuracy_pct", "achieved_planned"]).map(csvCell).join(";"));
+    readRows().forEach(function (x) {
+      var p = num(x.p), a = num(x.a);
+      var acc = isFinite(p) && isFinite(a) && p ? 100 - Math.abs(p - a) / Math.abs(p) * 100 : NaN;
+      lines.push([x.tooth, x.mov, x.p, x.a, x.u, x.mat, fmt(acc, 1), fmt(a / p, 2)].map(csvCell).join(";"));
+    });
+    download(baseName() + ".csv", "\ufeff" + lines.join("\r\n"), "text/csv");
+  });
+  q("#eff_tpl").addEventListener("click", function () {
+    var t = [CSV_HEAD.join(","), "11,Labiolingual tip,8,5.2,deg,Zendura FLX", "11,Rotation,12,7.1,deg,Zendura FLX", "21,Intrusion,0.8,0.5,mm,Zendura FLX"];
+    download("AlignerTool_template.csv", t.join("\r\n"), "text/csv");
+  });
+  q("#eff_csv_in").addEventListener("change", function (e) {
+    var f = e.target.files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      var lines = rd.result.replace(/^\ufeff/, "").split(/\r?\n/).filter(function (l) { return l.trim(); });
+      var sep = lines[0].indexOf(";") >= 0 ? ";" : ",";
+      var head = lines[0].split(sep).map(function (h) { return h.replace(/"/g, "").trim(); });
+      var idx = CSV_HEAD.map(function (h) { return head.indexOf(h); });
+      if (idx.some(function (i) { return i < 0; })) { alert("The CSV must contain the columns: " + CSV_HEAD.join(", ")); return; }
+      var first = readRows();
+      if (first.length === 1 && !first[0].p && !first[0].a) q("#eff tbody").innerHTML = "";
+      lines.slice(1).forEach(function (l) {
+        var c = l.split(sep).map(function (x) { return x.replace(/"/g, "").trim(); });
+        addRow({tooth: c[idx[0]], mov: c[idx[1]], p: c[idx[2]], a: c[idx[3]], u: c[idx[4]], mat: c[idx[5]]});
+      });
+      compute();
+    };
+    rd.readAsText(f); e.target.value = "";
+  });
+  q("#eff_add").addEventListener("click", function () { addRow(); compute(); });
+  q("#eff tbody").addEventListener("click", function (e) {
+    if (e.target.classList.contains("del")) { e.target.closest("tr").remove(); compute(); }
+  });
+  q("#at_print").addEventListener("click", function () { window.print(); });
+  q("#at_clear").addEventListener("click", function () {
+    if (!confirm("Clear all data?")) return;
+    try { localStorage.removeItem(STORE); } catch (e) {}
+    qa("[data-k]").forEach(function (el) { if (el.tagName !== "SELECT") el.value = ""; });
+    apply({fields: {m_sel: "Duran", m_ref: "Zendura FLX"}});
+  });
+
+  /* ---------- init ---------- */
+  var opts = DB.map(function (d) { return "<option>" + esc(d.name) + "</option>"; }).join("");
+  q("#m_sel").innerHTML = opts + '<option value="__custom">Custom material…</option>';
+  q("#m_ref").innerHTML = opts;
+  q("#m_sel").value = "Duran"; q("#m_ref").value = "Zendura FLX";
+  root.addEventListener("input", compute);
+  root.addEventListener("change", compute);
+  var stored = null;
+  try { stored = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
+  apply(stored || {fields: {m_sel: "Duran", m_ref: "Zendura FLX"}});
+})();
+</script>
+```
+
+# Material database
+
+```{r}
+db <- data.frame(
+  Material = c("Duran","Biolon","Leone","Tristar A","Prismlab C","Tristar S","Taglus",
+               "Zendura AT","Essix C+","Zendura FLX","Filtzwiesser","Maflex Premium","Maflex Premium Plus"),
+  Chemistry = c("PETG","PETG","PETG","PETG","PCTG","hTPU","hTPU","hTPU","PP",
+                "PCTG/TPU/PCTG","PETG/TPU/PETG","PCTG/TPU/PCTG","TPU/hTPU/TPU"),
+  `T avg (%)` = c(90.2,90.0,89.8,88.6,92.7,90.4,85.9,87.3,81.6,90.3,NA,NA,NA),
+  `Tg (°C)` = c(88.6,85.6,85.1,85.4,121.8,96.1,100.2,98.1,NA,118.3,85.9,124.5,93.2),
+  `E RT (MPa)` = c(1214.6,1064.3,941.8,1146.2,936.2,1213.7,1226.1,1255.2,543.5,659.4,661.3,613.4,838.3),
+  `Yield strain (%)` = c(5.5,5.7,5.4,5.0,7.5,8.1,8.1,6.3,14.7,9.3,5.2,8.6,5.3),
+  `Et 37 °C (MPa)` = c(1124,NA,NA,NA,973,NA,1498,NA,NA,718,743,693,783),
+  `Ef 37 °C (MPa)` = c(2048,NA,NA,NA,1591,NA,1940,NA,NA,1573,1961,1650,838),
+  `t_g (h)` = c(3.65,NA,NA,NA,46.5,NA,4.09,NA,NA,182,155,765,117),
+  check.names = FALSE)
+knitr::kable(db, align = "lcccccccc")
+```
+
+# Limitations
+
+All data correspond to as-received sheets tested at specimen level. Thermoforming, intraoral ageing, attachments, trimming line, aligner geometry and patient compliance are not modelled, and forces are given only relative to a reference material. The tool is intended for material comparison, education and treatment auditing, and must not be used as the sole basis for clinical decisions.
+
+# References
+
+- Kravitz, N.D. et al. How well does Invisalign work? A prospective clinical study evaluating the efficacy of tooth movement with Invisalign. *Am. J. Orthod. Dentofacial Orthop.* **2009**, 135, 27–35.
+- Haouili, N. et al. Has Invisalign improved? A prospective follow-up study on the efficacy of tooth movement with Invisalign. *Am. J. Orthod. Dentofacial Orthop.* **2020**, 158, 420–425.
+- Elkholy, F. et al. Mechanical characterization of thermoplastic aligner materials: recommendations for test parameter standardization. *J. Healthc. Eng.* **2019**, 8074827.
