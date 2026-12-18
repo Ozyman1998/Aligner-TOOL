@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+title: "AlignerTool: Material Comparison and Treatment-Efficiency Audit for Clear Aligner Thermoplastics"
+message: "If you use this tool, please cite it as below."
+type: software
+version: 1.0.0
+license: MIT
+repository-code: "https://github.com/Ozyman1998/AlignerTool"
+url: "https://ozyman1998.github.io/AlignerTool/"
+authors:
+  - family-names: Delgado Castaño
+    given-names: José Ignacio
+    orcid: "https://orcid.org/0000-0000-0000-0000"
+    affiliation: IMDEA Materials Institute
+  - family-names: Kehyaian
+    given-names: Pablo
+    affiliation: Secret Aligner S.L.
+  - family-names: Fernández-Blázquez
+    given-names: Juan Pedro
+    affiliation: IMDEA Materials Institute
+keywords:
+  - clear aligners
+  - thermoplastics
+  - orthodontics
+  - material selection
+  - treatment accuracy
